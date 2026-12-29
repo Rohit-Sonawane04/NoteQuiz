@@ -2,6 +2,10 @@
   publish = "public"
   functions = "netlify/functions"
 
+[build.environment]
+  NODE_VERSION = "20"
+  SECRETS_SCAN_OMIT_KEYS = "GEMINI_MODEL,ALLOW_LOCAL_DEV_BYPASS_TURNSTILE"
+
 [functions]
   node_bundler = "esbuild"
   included_files = ["netlify/functions/**"]
