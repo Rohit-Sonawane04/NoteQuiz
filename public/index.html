@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="NoteQuiz – Turn your study notes or typed PDFs into interactive MCQs, flashcards, and assertion-reason questions in seconds. Zero login required." />
+  <meta name="theme-color" content="#635BFF" />
+  <title>NoteQuiz – AI-Powered Notes-to-MCQ &amp; Flashcard Practice Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <!--
+    Optional Cloudflare Turnstile & runtime config.
+    Set TURNSTILE_SITE_KEY and PAYMENT_LINK_* before deploying to production.
+  -->
+  <script>
+    window.NOTEQUIZ_CONFIG = {
+      // Leave empty in local development to use the built-in Milestone 1 / local dev notice
+      // Replace with your real Cloudflare Turnstile Site Key in production:
+      turnstileSiteKey: "",
+      // Replace with your real Razorpay / Cashfree Payment Links:
+      paymentLink7Day: "https://rzp.io/l/notequiz-7day-placeholder",
+      paymentLink30Day: "https://rzp.io/l/notequiz-30day-placeholder",
+      // Set true only if you want local static preview without Netlify Functions:
+      allowMockFallbackOnLocalhost: true
+    };
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- ================= HEADER ================= -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand" id="brand-logo" aria-label="NoteQuiz Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">NoteQuiz</span>
+          <span class="brand-tagline">Turn your notes into smarter practice.</span>
+        </span>
+      </a>
+
+      <nav class="header-nav" aria-label="Primary">
+        <button type="button" class="nav-link" data-open-info="how-it-works">How It Works</button>
+        <div class="usage-pill" id="header-usage-pill" title="Daily quiz generation allowance">
+          <span class="usage-dot" aria-hidden="true"></span>
+          <span id="header-usage-text">Free: 3/3 left</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="header-upgrade-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+          </svg>
+          <span id="header-upgrade-label">Get Exam Pass</span>
+        </button>
+      </nav>
+
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-drawer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="mobile-drawer" id="mobile-drawer" hidden>
+      <div class="mobile-drawer-inner">
+        <div class="usage-pill" id="mobile-usage-pill">
+          <span class="usage-dot" aria-hidden="true"></span>
+          <span id="mobile-usage-text">Free: 3/3 left</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-full" data-open-info="how-it-works">How It Works</button>
+        <button type="button" class="btn btn-primary btn-full" id="mobile-upgrade-btn">Get Exam Pass</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- AdSense-Safe Top Banner Slot (Hidden automatically for Pro users) -->
+  <div class="ad-slot-wrapper" id="ad-slot-top" aria-label="Advertisement">
+    <div class="container">
+      <div class="ad-banner">
+        <span class="ad-label">Ad</span>
+        <span class="ad-placeholder-text">Sponsor space — Upgrade to Exam Pass (₹29) for an ad-free experience</span>
+      </div>
+    </div>
+  </div>
+
+  <main id="main-content">
+    <div id="top"></div>
+
+    <!-- ================= SHARED QUIZ BANNER ================= -->
+    <section class="shared-banner" id="shared-quiz-banner" hidden>
+      <div class="container shared-banner-inner">
+        <div class="shared-banner-copy">
+          <span class="badge badge-primary">Shared Quiz</span>
+          <span id="shared-quiz-title-banner">A friend challenged you to this NoteQuiz!</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="exit-shared-quiz-btn">Make Your Own Quiz</button>
+      </div>
+    </section>
+
+    <!-- ================= HERO SECTION ================= -->
+    <section class="hero" id="hero-section">
+      <div class="container hero-inner">
+        <div class="hero-badge">
+          <span class="hero-badge-dot" aria-hidden="true"></span>
+          Zero Login Required &bull; 100% Grounded in Your Notes
+        </div>
+        <h1 class="hero-title">Your Notes. Your Quiz. <span class="gradient-text">Your Success.</span></h1>
+        <p class="hero-subtitle">
+          Transform your study notes into personalized MCQs, flashcards and exam-ready practice questions in seconds.
+        </p>
+        <div class="hero-actions">
+          <a href="#notes-workspace" class="btn btn-primary btn-lg" id="hero-start-btn">
+            Start Practicing
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
+          </a>
+          <button type="button" class="btn btn-secondary btn-lg" id="hero-sample-btn">
+            Try Sample Notes
+          </button>
+        </div>
+
+        <div class="hero-stats" aria-label="Key highlights">
+          <div class="hero-stat">
+            <strong>&lt; 6s</strong>
+            <span>Quiz Generation</span>
+          </div>
+          <div class="hero-stat-divider" aria-hidden="true"></div>
+          <div class="hero-stat">
+            <strong>3 Modes</strong>
+            <span>MCQ, Cards &amp; A-R</span>
+          </div>
+          <div class="hero-stat-divider" aria-hidden="true"></div>
+          <div class="hero-stat">
+            <strong>3 Languages</strong>
+            <span>EN, HI &amp; Hinglish</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= INPUT & CONFIGURATION WORKSPACE ================= -->
+    <section class="workspace-section" id="notes-workspace">
+      <div class="container">
+        <div class="workspace-grid">
+          <!-- LEFT: NOTES INPUT CARD -->
+          <div class="card input-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">1. Add Your Study Notes</h2>
+                <p class="card-subtitle">Paste typed notes or extract text from a typed PDF (minimum 50 words).</p>
+              </div>
+              <div class="input-quick-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="sample-notes-btn">
+                  Try with Sample Notes
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm text-error-hover" id="clear-notes-btn">
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <label for="notes-textarea" class="sr-only">Study notes text</label>
+            <textarea
+              id="notes-textarea"
+              class="notes-textarea"
+              placeholder="Paste your lecture notes, chapter summary, definitions, or exam revision points here (at least 50 words)..."
+              rows="10"
+              spellcheck="true"
+            ></textarea>
+
+            <div class="word-meter">
+              <div class="word-meter-track" aria-hidden="true">
+                <div class="word-meter-fill" id="word-meter-fill" style="width: 0%;"></div>
+              </div>
+              <div class="word-meter-meta">
+                <span id="word-count-text" class="word-count-text">0 / 1,000 words</span>
+                <span id="word-status-text" class="word-status-text">Minimum 50 words required</span>
+              </div>
+            </div>
+
+            <!-- Drag & Drop PDF Upload -->
+            <div class="pdf-dropzone" id="pdf-dropzone" role="region" aria-label="Upload PDF notes">
+              <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" class="sr-only" />
+              <div class="pdf-dropzone-content">
+                <span class="pdf-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <path d="M12 18v-6" />
+                    <path d="m9 15 3-3 3 3" />
+                  </svg>
+                </span>
+                <div class="pdf-dropzone-text">
+                  <p class="pdf-dropzone-title">Drag &amp; drop a typed PDF or <button type="button" class="inline-link-btn" id="upload-pdf-btn">Upload PDF</button></p>
+                  <p class="pdf-dropzone-hint" id="pdf-limit-hint">PDF only &bull; Max 5 MB &bull; Up to 3 pages (Free) &bull; Extracted privately in your browser</p>
+                </div>
+              </div>
+
+              <div class="pdf-status-bar" id="pdf-status-bar" hidden>
+                <span class="pdf-file-chip" id="pdf-file-name">notes.pdf</span>
+                <span class="pdf-extract-status" id="pdf-extract-status">Extracting text...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: QUIZ CONFIGURATION CARD -->
+          <div class="card config-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">2. Configure Your Practice</h2>
+                <p class="card-subtitle">Tailor mode, length, difficulty, and language.</p>
+              </div>
+            </div>
+
+            <!-- Output Mode -->
+            <div class="config-group">
+              <span class="config-label">Output Mode</span>
+              <div class="segmented-grid cols-1" role="radiogroup" aria-label="Output Mode">
+                <button type="button" class="option-tile active" data-config-mode="mcq" role="radio" aria-checked="true">
+                  <span class="option-tile-main">
+                    <strong>MCQs</strong>
+                    <span class="option-tile-desc">4 options with instant feedback</span>
+                  </span>
+                  <span class="badge badge-neutral">Free</span>
+                </button>
+                <button type="button" class="option-tile" data-config-mode="flashcard" role="radio" aria-checked="false">
+                  <span class="option-tile-main">
+                    <strong>Flashcards</strong>
+                    <span class="option-tile-desc">3D flip cards &amp; active recall</span>
+                  </span>
+                  <span class="badge badge-neutral">Free</span>
+                </button>
+                <button type="button" class="option-tile" data-config-mode="assertion_reason" role="radio" aria-checked="false" id="mode-ar-btn">
+                  <span class="option-tile-main">
+                    <strong>Assertion-Reason</strong>
+                    <span class="option-tile-desc">Exam-style (A) &amp; (R) statements</span>
+                  </span>
+                  <span class="badge badge-pro" id="ar-pro-badge">Pro</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Question Count -->
+            <div class="config-group">
+              <span class="config-label">Question Count</span>
+              <div class="pill-group" role="radiogroup" aria-label="Question Count">
+                <button type="button" class="pill-btn" data-config-count="5" role="radio" aria-checked="false">5 Questions</button>
+                <button type="button" class="pill-btn active" data-config-count="10" role="radio" aria-checked="true">10 Questions</button>
+                <button type="button" class="pill-btn" data-config-count="15" role="radio" aria-checked="false" id="count-15-btn">
+                  15 <span class="badge-mini-pro" id="count-15-badge">PRO</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Difficulty -->
+            <div class="config-group">
+              <span class="config-label">Difficulty</span>
+              <div class="pill-group cols-2" role="radiogroup" aria-label="Difficulty">
+                <button type="button" class="pill-btn active" data-config-difficulty="direct" role="radio" aria-checked="true">Direct</button>
+                <button type="button" class="pill-btn" data-config-difficulty="exam" role="radio" aria-checked="false">Exam-Level</button>
+              </div>
+            </div>
+
+            <!-- Language -->
+            <div class="config-group">
+              <span class="config-label">Output Language</span>
+              <div class="pill-group cols-3" role="radiogroup" aria-label="Output Language">
+                <button type="button" class="pill-btn active" data-config-language="english" role="radio" aria-checked="true">English</button>
+                <button type="button" class="pill-btn" data-config-language="hindi" role="radio" aria-checked="false">Hindi</button>
+                <button type="button" class="pill-btn" data-config-language="hinglish" role="radio" aria-checked="false">Hinglish</button>
+              </div>
+            </div>
+
+            <!-- Turnstile Widget Mount -->
+            <div id="turnstile-container" class="turnstile-container" hidden></div>
+
+            <!-- Status / Feedback Messages -->
+            <div class="inline-feedback" id="generate-feedback" role="status" aria-live="polite" hidden></div>
+
+            <!-- Generate CTA -->
+            <button type="button" class="btn btn-primary btn-lg btn-full generate-btn" id="generate-quiz-btn">
+              <span class="btn-spinner" id="generate-spinner" hidden aria-hidden="true"></span>
+              <span id="generate-btn-text">Generate Quiz</span>
+            </button>
+
+            <!-- Daily Usage Status & Countdown -->
+            <div class="usage-footer" id="usage-footer">
+              <div class="usage-footer-row">
+                <span id="usage-summary-text">Used <strong>0 / 3</strong> today &bull; <strong>3</strong> remaining</span>
+                <span id="reset-countdown-text" class="countdown-text">Resets in --:--:-- IST</span>
+              </div>
+              <p class="usage-note" id="usage-note-text">
+                Tip: Upgrade to Exam Pass for 40/day, 5,000-word notes, 15 questions &amp; printable PDFs.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PRACTICE WORKSPACE ================= -->
+    <section class="practice-section" id="practice-section" hidden>
+      <div class="container">
+        <div class="practice-topbar">
+          <div class="practice-title-wrap">
+            <span class="badge badge-primary" id="practice-mode-badge">MCQ Practice</span>
+            <h2 class="practice-title" id="practice-quiz-title">Quiz Title</h2>
+          </div>
+          <div class="practice-topbar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="switch-mode-inline-btn">Switch to Flashcards</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="back-to-notes-btn">Edit Notes</button>
+          </div>
+        </div>
+
+        <!-- MCQ / Assertion-Reason Container -->
+        <div id="quiz-player-mount" class="player-card" hidden></div>
+
+        <!-- Flashcard Container -->
+        <div id="flashcard-player-mount" class="player-card" hidden></div>
+      </div>
+    </section>
+
+    <!-- ================= RESULTS SECTION ================= -->
+    <section class="results-section" id="results-section" hidden>
+      <div class="container">
+        <div class="card results-card">
+          <div class="results-header">
+            <span class="badge badge-success" id="results-badge">Quiz Completed</span>
+            <h2 class="results-title" id="results-title">Great job!</h2>
+            <p class="results-subtitle" id="results-subtitle">Here is how you performed on this set.</p>
+          </div>
+
+          <div class="results-score-grid">
+            <div class="score-ring-box">
+              <div class="score-ring" id="results-score-ring">
+                <span class="score-ring-value" id="results-accuracy">0%</span>
+                <span class="score-ring-label">Accuracy</span>
+              </div>
+            </div>
+
+            <div class="results-metrics">
+              <div class="metric-box">
+                <span class="metric-label">Total Questions</span>
+                <strong class="metric-value" id="metric-total">0</strong>
+              </div>
+              <div class="metric-box metric-success">
+                <span class="metric-label">Correct Answers</span>
+                <strong class="metric-value" id="metric-correct">0</strong>
+              </div>
+              <div class="metric-box metric-error">
+                <span class="metric-label">Incorrect Answers</span>
+                <strong class="metric-value" id="metric-incorrect">0</strong>
+              </div>
+              <div class="metric-box metric-primary">
+                <span class="metric-label">Score</span>
+                <strong class="metric-value" id="metric-score">0 / 0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="results-actions">
+            <button type="button" class="btn btn-primary" id="retry-wrong-btn">Retry Wrong Answers Only</button>
+            <button type="button" class="btn btn-secondary" id="results-switch-flashcards-btn">Switch to Flashcards</button>
+            <button type="button" class="btn btn-secondary" id="challenge-friend-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+              </svg>
+              Challenge a Friend
+            </button>
+            <button type="button" class="btn btn-secondary" id="download-pdf-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span id="download-pdf-label">Download Revision PDF</span>
+            </button>
+          </div>
+
+          <div class="results-shared-cta" id="results-shared-cta" hidden>
+            <button type="button" class="btn btn-primary btn-lg" id="make-own-quiz-btn">
+              Make a Quiz from Your Own Notes
+            </button>
+          </div>
+
+          <!-- Blurred PDF Preview for Free Users -->
+          <div class="pdf-preview-lock" id="pdf-preview-lock">
+            <div class="pdf-preview-header">
+              <strong>Printable A4 Revision Sheet Preview</strong>
+              <span class="badge badge-pro">Pro Feature</span>
+            </div>
+            <div class="pdf-preview-sheet" aria-hidden="true">
+              <div class="mock-pdf-line w-60 h-lg"></div>
+              <div class="mock-pdf-line w-90"></div>
+              <div class="mock-pdf-line w-75"></div>
+              <div class="mock-pdf-line w-85"></div>
+              <div class="mock-pdf-line w-50 h-lg" style="margin-top:12px;"></div>
+              <div class="mock-pdf-line w-95"></div>
+              <div class="mock-pdf-line w-80"></div>
+            </div>
+            <div class="pdf-preview-overlay">
+              <p>Unlock watermark-free A4 revision PDFs with Answer Key &amp; explanations.</p>
+              <button type="button" class="btn btn-primary btn-sm" id="pdf-unlock-cta-btn">Unlock with Exam Pass (₹29)</button>
+            </div>
+          </div>
+
+          <div class="results-secondary-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="results-retake-all-btn">Retake Full Quiz</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="results-new-notes-btn">Start with New Notes</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AdSense-Safe Bottom Banner Slot (Hidden automatically for Pro users) -->
+  <div class="ad-slot-wrapper ad-slot-bottom" id="ad-slot-bottom" aria-label="Advertisement">
+    <div class="container">
+      <div class="ad-banner">
+        <span class="ad-label">Ad</span>
+        <span class="ad-placeholder-text">Study ad-free during exam week with NoteQuiz Exam Pass</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name">NoteQuiz</span>
+        <p class="footer-desc">Zero-login AI-powered notes-to-MCQ &amp; flashcard practice tool for students.</p>
+      </div>
+      <div class="footer-links">
+        <button type="button" class="footer-link" data-open-info="about">About</button>
+        <button type="button" class="footer-link" data-open-info="how-it-works">How It Works</button>
+        <button type="button" class="footer-link" data-open-info="privacy">Privacy Policy</button>
+        <button type="button" class="footer-link" data-open-info="terms">Terms &amp; Conditions</button>
+        <button type="button" class="footer-link" data-open-info="contact">Contact</button>
+      </div>
+      <p class="footer-copy">&copy; 2026 NoteQuiz. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- ================= UPGRADE / PRO KEY MODAL ================= -->
+  <div class="modal-backdrop" id="upgrade-modal" role="dialog" aria-modal="true" aria-labelledby="upgrade-modal-title" hidden>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-pro">Exam Pass Pro</span>
+          <h2 class="modal-title" id="upgrade-modal-title">Upgrade for Exam Season</h2>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="upgrade-modal" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-intro" id="upgrade-modal-reason">
+          Unlock Assertion-Reason mode, 15-question quizzes, 5,000-word notes, 20-page PDFs, printable A4 exports, and an ad-free workspace.
+        </p>
+
+        <div class="pricing-grid">
+          <div class="pricing-card">
+            <span class="pricing-badge">Quick Revision</span>
+            <h3>7-Day Exam Pass</h3>
+            <div class="pricing-price">₹29<span> / 7 days</span></div>
+            <p class="pricing-desc">Ideal for class tests and last-minute sprint revision.</p>
+            <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-full" id="buy-7day-btn">Get 7-Day Pass (UPI)</a>
+          </div>
+          <div class="pricing-card featured">
+            <span class="pricing-badge featured-badge">Most Popular</span>
+            <h3>30-Day Exam Pass</h3>
+            <div class="pricing-price">₹49<span> / 30 days</span></div>
+            <p class="pricing-desc">Best value for full semester or competitive exams.</p>
+            <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full" id="buy-30day-btn">Get 30-Day Pass (UPI)</a>
+          </div>
+        </div>
+
+        <p class="payment-disclaimer">
+          Opening a payment link redirects to Razorpay/Cashfree. After completing payment, enter your received Pro Access Key below to unlock Pro immediately.
+        </p>
+
+        <div class="comparison-table-wrap">
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Free (₹0)</th>
+                <th>Exam Pass Pro</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Daily Generations</td><td>3 / day</td><td>40 / day (Fair-use)</td></tr>
+              <tr><td>Max Input Length</td><td>1,000 words</td><td>5,000 words</td></tr>
+              <tr><td>Modes</td><td>MCQs + Flashcards</td><td>MCQs + Flashcards + Assertion-Reason</td></tr>
+              <tr><td>Questions per Quiz</td><td>5 or 10</td><td>5, 10, or 15</td></tr>
+              <tr><td>Typed PDF Upload</td><td>Up to 3 pages</td><td>Up to 20 pages</td></tr>
+              <tr><td>WhatsApp Sharing</td><td>Included</td><td>Included</td></tr>
+              <tr><td>Printable A4 PDF</td><td>Locked (Blurred)</td><td>Unlocked</td></tr>
+              <tr><td>Ads</td><td>Enabled</td><td>Ad-free</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pro-key-box">
+          <label for="pro-key-input" class="config-label">Already have a Pro Access Key?</label>
+          <div class="pro-key-row">
+            <input
+              type="text"
+              id="pro-key-input"
+              class="text-input"
+              placeholder="e.g. NQ-7D-20270115-A1B2-XXXXXXXX"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="btn btn-primary" id="verify-pro-key-btn">Verify Key</button>
+          </div>
+          <div class="inline-feedback" id="pro-key-feedback" hidden></div>
+          <div class="pro-active-status" id="pro-active-status" hidden>
+            <span id="pro-active-text">Pro Exam Pass Active</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="remove-pro-key-btn">Remove Key</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SHARE MODAL ================= -->
+  <div class="modal-backdrop" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="share-modal-title">Challenge a Friend</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="share-modal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro" id="share-modal-note">
+          Share this quiz link on WhatsApp. Your friend can practice instantly without logging in or calling the AI again.
+        </p>
+        <div class="share-url-row">
+          <input type="text" id="share-url-input" class="text-input" readonly aria-label="Shareable quiz URL" />
+          <button type="button" class="btn btn-secondary" id="copy-share-link-btn">Copy</button>
+        </div>
+        <div class="share-actions">
+          <button type="button" class="btn btn-primary btn-full" id="whatsapp-share-btn">Share on WhatsApp</button>
+          <button type="button" class="btn btn-secondary btn-full" id="native-share-btn" hidden>Share via Device Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= INFO / LEGAL MODAL ================= -->
+  <div class="modal-backdrop" id="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-modal-title" hidden>
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h2 class="modal-title" id="info-modal-title">About NoteQuiz</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="info-modal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body info-modal-body" id="info-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ================= TOAST CONTAINER ================= -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- lz-string for client-side zero-database URL sharing -->
+  <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js" defer></script>
+  <!-- Main Application ES Module -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

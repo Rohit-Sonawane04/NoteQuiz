@@ -1,0 +1,20 @@
+{
+  "name": "notequiz",
+  "version": "1.0.0",
+  "description": "NoteQuiz – AI-Powered Notes-to-MCQ & Flashcard Practice Tool",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/local-server.mjs",
+    "dev": "node scripts/local-server.mjs",
+    "netlify:dev": "npx --yes netlify-cli dev",
+    "generate:key": "node scripts/generate-pro-key.mjs",
+    "test:backend": "node scripts/test-functions.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0"
+  }
+}
