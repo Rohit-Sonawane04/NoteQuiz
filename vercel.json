@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "functions": {
+    "api/*.mjs": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/.netlify/functions/generate-quiz",
+      "destination": "/api/generate-quiz"
+    },
+    {
+      "source": "/.netlify/functions/verify-key",
+      "destination": "/api/verify-key"
+    }
+  ]
+}
