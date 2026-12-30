@@ -6,6 +6,8 @@ NoteQuiz is a zero-login, mobile-first educational web application that turns st
 
 ## Features
 
+- **SEO Landing Page**: Search-friendly public landing page with clear CTAs, feature sections, FAQ schema, Open Graph metadata, and app entry flow.
+- **My Subjects Examples**: Ready-made DSA, Operating System, and Database Management System subject templates in the subject workspace.
 - **Zero-Login Instant Practice**: No registration or account wall.
 - **Notes Input & Client-Side PDF Upload**:
   - Paste 50–1,000 words (Free) or up to 5,000 words (Exam Pass Pro).
@@ -52,8 +54,12 @@ notequiz/
 ├── public/
 │   ├── index.html
 │   ├── styles.css
+│   ├── dashboard.css
+│   ├── landing.css
 │   └── js/
-│       ├── app.js                # Main state controller & UI orchestration
+│       ├── app.js                # Main state controller & landing/app routing
+│       ├── views.js              # Dashboard, subjects, practice, analytics views
+│       ├── storage.js            # Subjects, history, materials metadata & preferences
 │       ├── sampleData.js         # Sample notes & Milestone 1 mock quiz data
 │       ├── pdfParser.js          # Client-side PDF.js extractor
 │       ├── quizPlayer.js         # MCQ & Assertion-Reason player
