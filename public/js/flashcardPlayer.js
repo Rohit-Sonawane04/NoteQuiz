@@ -209,14 +209,16 @@ export class FlashcardPlayer {
           aria-label="Flashcard. Press Enter or Space to flip."
         >
           <div class="flashcard-face flashcard-front">
-            <span class="flashcard-side-label">Front &bull; Question / Term</span>
+            <span class="flashcard-side-label">? Question &bull; Front</span>
+            <span class="flashcard-side-badge-right">Que No : ${this.currentPos + 1}</span>
             <p class="flashcard-content">${escapeHtml(card.front)}</p>
-            <span class="flashcard-hint">Tap card or press Spacebar to flip</span>
+            <span class="flashcard-hint">Tap card or press Spacebar to see Answer &rarr;</span>
           </div>
           <div class="flashcard-face flashcard-back">
-            <span class="flashcard-side-label">Back &bull; Answer</span>
+            <span class="flashcard-side-label">&#10003; Answer &bull; Back</span>
+            <span class="flashcard-side-badge-right">Flipped</span>
             <p class="flashcard-content">${escapeHtml(card.back)}</p>
-            <span class="flashcard-hint">Mark Got It or Ask Again below</span>
+            <span class="flashcard-hint">Tap to flip back &bull; Mark Got It or Ask Again below</span>
           </div>
         </div>
       </div>

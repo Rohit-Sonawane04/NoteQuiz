@@ -23,7 +23,55 @@ const VALID_DIFFICULTIES = new Set(["direct", "exam"]);
 const VALID_LANGUAGES = new Set(["english", "hindi", "hinglish"]);
 
 const MAX_REQUEST_BYTES = 80 * 1024; // 80 KB hard limit
-const GEMINI_TIMEOUT_MS = 9000;
+const GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 45000;
+const PER_ATTEMPT_TIMEOUT_MS = 18000;
+
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite",
+  "gemini-3.7-flash",
+  "gemini-3.8-flash"
+];
+
+function getModelCandidates() {
+  const configured = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const seen = new Set();
+  const candidates = [];
+  for (const model of [configured, ...FALLBACK_MODELS]) {
+    if (model && !seen.has(model)) {
+      seen.add(model);
+      candidates.push(model);
+    }
+  }
+  return candidates;
+}
+
+function isRetryableModelError(err) {
+  const status = Number(err?.status || err?.code || 0);
+  if ([404, 429, 500, 502, 503, 504].includes(status)) return true;
+  const msg = String(err?.message || "");
+  return /503|429|404|UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|high demand|overloaded|try again later/i.test(msg);
+}
+
+function withTimeout(promise, timeoutMs) {
+  if (timeoutMs <= 0) {
+    const err = new Error("AI generation timed out. Please try again in a few seconds.");
+    err.code = "TIMEOUT";
+    return Promise.reject(err);
+  }
+  let timeoutHandle;
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutHandle = setTimeout(() => {
+      const err = new Error("AI generation timed out. Please try again in a few seconds.");
+      err.code = "TIMEOUT";
+      reject(err);
+    }, timeoutMs);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutHandle));
+}
 
 function countWords(text = "") {
   const cleaned = String(text).trim();
@@ -262,23 +310,7 @@ export async function handler(event) {
     isPro = true;
   }
 
-  // Enforce Pro-only features server-side
-  if (mode === "assertion_reason" && !isPro) {
-    return {
-      statusCode: 403,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ error: "Assertion-Reason mode requires an active Exam Pass Pro key." })
-    };
-  }
-  if (count === 15 && !isPro) {
-    return {
-      statusCode: 403,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ error: "Generating 15 questions requires an active Exam Pass Pro key." })
-    };
-  }
-
-  // Word limit validation
+  // Word limit validation (all features unlocked — up to 5,000 words)
   const wordCount = countWords(notes);
   if (wordCount < 50) {
     return {
@@ -287,7 +319,7 @@ export async function handler(event) {
       body: JSON.stringify({ error: "Please paste at least 50 words of notes for accurate questions." })
     };
   }
-  const maxWords = isPro ? 5000 : 1000;
+  const maxWords = 5000;
   if (wordCount > maxWords) {
     return {
       statusCode: 400,
@@ -318,67 +350,85 @@ export async function handler(event) {
     };
   }
 
-  const modelName = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const modelCandidates = getModelCandidates();
   const ai = new GoogleGenAI({ apiKey });
+  const contents = `STUDENT STUDY NOTES:\n"""\n${notes}\n"""\n\nGenerate the requested JSON quiz strictly from these notes.`;
+  const config = {
+    systemInstruction: buildSystemInstruction({ mode, count, difficulty, language }),
+    responseMimeType: "application/json",
+    responseSchema: buildResponseSchema(mode),
+    temperature: 0.35,
+    thinkingConfig: { thinkingLevel: "minimal" }
+  };
 
-  let timeoutHandle;
-  try {
-    const geminiPromise = ai.models.generateContent({
-      model: modelName,
-      contents: `STUDENT STUDY NOTES:\n"""\n${notes}\n"""\n\nGenerate the requested JSON quiz strictly from these notes.`,
-      config: {
-        systemInstruction: buildSystemInstruction({ mode, count, difficulty, language }),
-        responseMimeType: "application/json",
-        responseSchema: buildResponseSchema(mode),
-        temperature: 0.35
-      }
-    });
+  const deadline = Date.now() + GEMINI_TIMEOUT_MS;
+  let lastError = null;
 
-    const timeoutPromise = new Promise((_, reject) => {
-      timeoutHandle = setTimeout(() => {
-        const err = new Error("AI generation took too long. Please try again with 5 questions.");
-        err.code = "TIMEOUT";
-        reject(err);
-      }, GEMINI_TIMEOUT_MS);
-    });
-
-    const response = await Promise.race([geminiPromise, timeoutPromise]);
-    clearTimeout(timeoutHandle);
-
-    const rawText = response?.text || "";
-    if (!rawText) {
-      throw new Error("Gemini returned an empty response.");
+  for (let i = 0; i < modelCandidates.length; i += 1) {
+    const modelName = modelCandidates[i];
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 1500) {
+      lastError = Object.assign(new Error("AI generation timed out. Please try again in a few seconds."), {
+        code: "TIMEOUT"
+      });
+      break;
     }
 
-    let parsed;
     try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      throw new Error("Failed to parse structured JSON from AI response.");
-    }
+      const attemptTimeoutMs = Math.min(PER_ATTEMPT_TIMEOUT_MS, remainingMs);
+      const response = await withTimeout(
+        ai.models.generateContent({ model: modelName, contents, config }),
+        attemptTimeoutMs
+      );
 
-    const validated = validateGeneratedPayload(parsed, mode);
-    return {
-      statusCode: 200,
-      headers: CORS_HEADERS,
-      body: JSON.stringify(validated)
-    };
-  } catch (err) {
-    clearTimeout(timeoutHandle);
-    if (err.code === "TIMEOUT") {
+      const rawText = response?.text || "";
+      if (!rawText) {
+        throw new Error("Gemini returned an empty response.");
+      }
+
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        throw new Error("Failed to parse structured JSON from AI response.");
+      }
+
+      const validated = validateGeneratedPayload(parsed, mode);
       return {
-        statusCode: 504,
+        statusCode: 200,
         headers: CORS_HEADERS,
-        body: JSON.stringify({ error: err.message })
+        body: JSON.stringify(validated)
       };
+    } catch (err) {
+      lastError = err;
+      console.warn(`[generate-quiz] Model ${modelName} failed:`, err.message);
+      const hasNext = i < modelCandidates.length - 1;
+      const canRetry = err.code === "TIMEOUT" || isRetryableModelError(err);
+      if (!hasNext || !canRetry) {
+        break;
+      }
+      // Brief pause before trying the next fallback model
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    console.error("[generate-quiz] Error:", err.message);
+  }
+
+  if (lastError?.code === "TIMEOUT") {
     return {
-      statusCode: 502,
+      statusCode: 504,
       headers: CORS_HEADERS,
-      body: JSON.stringify({
-        error: "Could not generate quiz right now. Please try again or reduce the question count to 5."
-      })
+      body: JSON.stringify({ error: lastError.message })
     };
   }
+
+  const isCapacityError = isRetryableModelError(lastError);
+  console.error("[generate-quiz] Error:", lastError?.message || "Unknown error");
+  return {
+    statusCode: isCapacityError ? 503 : 502,
+    headers: CORS_HEADERS,
+    body: JSON.stringify({
+      error: isCapacityError
+        ? "AI models are experiencing temporary high demand. Please try again in a few seconds."
+        : "Could not generate quiz right now. Please try again or reduce the question count to 5."
+    })
+  };
 }
